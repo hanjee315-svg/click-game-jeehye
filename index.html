@@ -1,0 +1,227 @@
+
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>지혜의 클릭 게임</title>
+
+<style>
+body{
+  margin:0;
+  background:#111;
+  color:white;
+  font-family:Arial;
+  text-align:center;
+  overflow:hidden;
+}
+
+h1{
+  margin-top:20px;
+}
+
+#info{
+  margin-top:20px;
+  font-size:24px;
+}
+
+#target{
+  position:absolute;
+  width:80px;
+  height:80px;
+  border-radius:50%;
+  background:#00ccff;
+  border:none;
+  cursor:pointer;
+  display:none;
+}
+
+#startBtn{
+  padding:15px 30px;
+  font-size:22px;
+  border:none;
+  border-radius:10px;
+  background:#00ff88;
+  cursor:pointer;
+}
+
+#leaderboard{
+  position:fixed;
+  right:20px;
+  top:20px;
+  width:260px;
+  background:#222;
+  padding:15px;
+  border-radius:12px;
+  text-align:left;
+}
+
+#leaderboard h2{
+  margin-top:0;
+}
+
+</style>
+</head>
+
+<body>
+
+<h1>지혜의 클릭 게임 🎯</h1>
+
+<div id="info">
+15초 안에 최대한 많이 클릭하세요!
+</div>
+
+<input id="nickname" placeholder="닉네임 입력" style="padding:10px;font-size:18px;margin-top:10px;">
+
+<br><br>
+
+<button id="startBtn" onclick="startGame()">
+게임 시작
+</button>
+
+<button id="target" onclick="hitTarget()">
+클릭!
+</button>
+
+<div id="leaderboard">
+<h2>🏆 익명 순위</h2>
+<div id="rankings">불러오는 중...</div>
+</div>
+
+<script type="module">
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+
+import {
+  getFirestore,
+  collection,
+  addDoc,
+  getDocs,
+  query,
+  orderBy,
+  limit
+}
+from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyD8fxGA9ZaVAPFumR4wUPiekp1wlYbOh2A",
+  authDomain: "click-game-d245d.firebaseapp.com",
+  projectId:"click-game-d245d",
+  storageBucket: "click-game-d245d.firebasestorage.app",
+  messagingSenderId: "680761859975",
+  appId: "1:680761859975:web:6f94a1b533718f5f143d22"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+let score = 0;
+let timeLeft = 15;
+let timer;
+
+const info = document.getElementById("info");
+const target = document.getElementById("target");
+const startBtn = document.getElementById("startBtn");
+const rankings = document.getElementById("rankings");
+
+window.startGame = function(){
+
+  score = 0;
+  timeLeft = 15;
+
+  startBtn.style.display = "none";
+  target.style.display = "block";
+
+  moveTarget();
+
+  info.innerHTML = `점수: ${score} | 남은 시간: ${timeLeft}초`;
+
+  timer = setInterval(() => {
+
+    timeLeft--;
+
+    info.innerHTML = `점수: ${score} | 남은 시간: ${timeLeft}초`;
+
+    if(timeLeft <= 0){
+      endGame();
+    }
+
+  },1000);
+}
+
+window.hitTarget = function(){
+
+  score++;
+
+  info.innerHTML = `점수: ${score} | 남은 시간: ${timeLeft}초`;
+
+  moveTarget();
+}
+
+function moveTarget(){
+
+  const maxX = window.innerWidth - 100;
+  const maxY = window.innerHeight - 100;
+
+  const x = Math.random() * maxX;
+  const y = Math.random() * maxY;
+
+  target.style.left = x + "px";
+  target.style.top = y + "px";
+}
+
+async function endGame(){
+
+  clearInterval(timer);
+
+  target.style.display = "none";
+  startBtn.style.display = "inline-block";
+
+  const nickname = document.getElementById("nickname").value || "익명";
+
+  info.innerHTML = `게임 종료! 최종 점수: ${score}점 🎉`;
+
+  await addDoc(collection(db, "scores"), {
+    nickname: nickname,
+    score: score,
+    createdAt: Date.now()
+  });
+
+  loadRankings();
+}
+
+async function loadRankings(){
+
+  const q = query(
+    collection(db, "scores"),
+    orderBy("score", "desc"),
+    limit(10)
+  );
+
+  const snapshot = await getDocs(q);
+
+  let html = "";
+
+  let rank = 1;
+
+  snapshot.forEach(doc => {
+
+    const data = doc.data();
+
+    html += `
+      <div>
+        ${rank}. ${data.nickname} - ${data.score}점
+      </div>
+    `;
+
+    rank++;
+  });
+
+  rankings.innerHTML = html;
+}
+
+loadRankings();
+
+</script>
+
+</body>
+</html>
